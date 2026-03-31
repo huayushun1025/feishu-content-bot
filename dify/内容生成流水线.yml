@@ -1,0 +1,841 @@
+app:
+  description: ''
+  icon: 🤖
+  icon_background: '#FFEAD5'
+  icon_type: emoji
+  mode: advanced-chat
+  name: 内容生成流水线
+  use_icon_as_answer_icon: false
+dependencies:
+- current_identifier: null
+  type: marketplace
+  value:
+    marketplace_plugin_unique_identifier: langgenius/siliconflow_tool:0.0.7@a1652b79778ace18bee0b33b46a13272d519077c1dc42fa0b2fa425fc2358204
+    version: null
+- current_identifier: null
+  type: marketplace
+  value:
+    marketplace_plugin_unique_identifier: langgenius/moonshot:0.1.1@38ef545c8d4ebf72b1712d5d700b4c7fd810f291912fe40e9b149f6c27767c2b
+    version: null
+kind: app
+version: 0.6.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+      - .JPG
+      - .JPEG
+      - .PNG
+      - .GIF
+      - .WEBP
+      - .SVG
+      allowed_file_types:
+      - image
+      allowed_file_upload_methods:
+      - local_file
+      - remote_url
+      enabled: false
+      fileUploadConfig:
+        attachment_image_file_size_limit: 2
+        audio_file_size_limit: 50
+        batch_count_limit: 5
+        file_size_limit: 15
+        file_upload_limit: 20
+        image_file_batch_limit: 10
+        image_file_size_limit: 10
+        single_chunk_attachment_limit: 10
+        video_file_size_limit: 100
+        workflow_file_upload_limit: 10
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+        - local_file
+        - remote_url
+      number_limits: 3
+    opening_statement: ''
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        isInLoop: false
+        sourceType: llm
+        targetType: llm
+      id: llm-source-1774329311884-target
+      selected: false
+      source: llm
+      sourceHandle: source
+      target: '1774329311884'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInLoop: false
+        sourceType: llm
+        targetType: code
+      id: 1774329311884-source-1774330520504-target
+      selected: false
+      source: '1774329311884'
+      sourceHandle: source
+      target: '1774330520504'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInLoop: false
+        sourceType: code
+        targetType: tool
+      id: 1774330520504-source-1774332904032-target
+      selected: false
+      source: '1774330520504'
+      sourceHandle: source
+      target: '1774332904032'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInLoop: false
+        sourceType: code
+        targetType: answer
+      id: 1774330520504-source-1774330794198-target
+      selected: false
+      source: '1774330520504'
+      sourceHandle: source
+      target: '1774330794198'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInLoop: false
+        sourceType: tool
+        targetType: answer
+      id: 1774332904032-source-1774330794198-target
+      selected: false
+      source: '1774332904032'
+      sourceHandle: source
+      target: '1774330794198'
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInLoop: false
+        sourceType: start
+        targetType: llm
+      id: 1774328798608-source-llm-target
+      selected: false
+      source: '1774328798608'
+      sourceHandle: source
+      target: llm
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    nodes:
+    - data:
+        selected: false
+        title: Start
+        type: start
+        variables:
+        - default: ''
+          hint: ''
+          label: 热点列表
+          options: []
+          placeholder: ''
+          required: true
+          type: text-input
+          variable: hot_topic
+        - default: xiaohongshu
+          hint: ''
+          label: 平台
+          options:
+          - xiaohongshu
+          - wechat
+          - tiktok
+          placeholder: ''
+          required: true
+          type: select
+          variable: platform
+        - default: professional
+          hint: ''
+          label: 语气
+          options: []
+          placeholder: ''
+          required: false
+          type: text-input
+          variable: tone
+      height: 161
+      id: '1774328798608'
+      position:
+        x: 6.21821830925802
+        y: 272
+      positionAbsolute:
+        x: 6.21821830925802
+        y: 272
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        model:
+          completion_params:
+            temperature: 1
+          mode: chat
+          name: kimi-k2.5
+          provider: langgenius/moonshot/moonshot
+        prompt_config:
+          jinja2_variables: []
+        prompt_template:
+        - edition_type: basic
+          id: 0fb203a6-e83a-42f1-97d4-a9f3486a49d9
+          role: system
+          text: '# 角色
+
+            你是一位资深社交媒体运营总监，精通各平台内容策略。
+
+
+            # 输入信息
+
+            - 热点话题：{{#1774328798608.hot_topic#}}
+
+            - 发布平台：{{#1774328798608.platform#}}
+
+            - 语气风格：{{#1774328798608.tone#}}
+
+
+            # 任务
+
+            1. 分析该热点在{{#1774328798608.platform#}} 平台上的用户关注点和痛点
+
+            2. 提供 3 个可能的爆款内容切入角度
+
+            3. 评估每个角度的潜力（流量、互动、转化）
+
+            4. 选出最佳角度并说明理由
+
+
+            # 输出要求
+
+            - 直接输出分析文本
+
+            - 不需要标题和格式标记
+
+            - 语言简洁，便于下一步使用'
+        selected: false
+        title: Strategy_Analysis
+        type: llm
+        vision:
+          enabled: false
+      height: 88
+      id: llm
+      position:
+        x: 343.8850113011042
+        y: 293
+      positionAbsolute:
+        x: 343.8850113011042
+        y: 293
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: false
+          variable_selector: []
+        model:
+          completion_params:
+            response_format: json_object
+            temperature: 1
+          mode: chat
+          name: kimi-k2.5
+          provider: langgenius/moonshot/moonshot
+        prompt_template:
+        - id: 5317f9d4-eb51-4a76-be54-c939fa181861
+          role: system
+          text: "# 角色\n你是 {{#1774328798608.platform#}} 平台的顶级内容创作者。\n\n# 输入信息\n- 策略分析：{{#llm.text#}}\n\
+            - 原始热点：{{#1774328798608.hot_topic#}}\n- 语气风格：{{#1774328798608.tone#}}\n\
+            \n# 平台创作规范\n{% if Start.platform == 'xiaohongshu' %}\n【小红书风格】\n- 标题：必须包含\
+            \ emoji，使用\"震惊/干货/避坑\"体，20 字以内\n- 正文：亲切如闺蜜聊天，多用 emoji，段落短小\n- 结尾：必须引导互动（点赞/收藏/评论）\n\
+            - 标签：5-8 个高流量 hashtag\n\n{% elif Start.platform == 'wechat' %}\n【微信公众号风格】\n\
+            - 标题：双标题结构（主标题 + 副标题）\n- 正文：深度分析，逻辑严密，专业感强\n- 结尾：引导关注公众号或点击阅读原文\n- 标签：3-5\
+            \ 个精准标签\n\n{% else %}\n【通用风格】\n- 适应 {{#1774328798608.platform#}} 平台的主流风格\n\
+            - 节奏快，前 3 秒抓住注意力\n- 标签：5 个相关标签\n{% endif %}\n\n# 输出要求\n1. 必须输出纯 **JSON\
+            \ 格式**\n2. 严禁包含 markdown 代码块标记（如 ```json）\n3. JSON 字段必须包含：\n   - \"title\"\
+            : 字符串 (爆款标题)\n   - \"content\": 字符串 (正文内容，换行用 \\n 表示)\n   - \"tags\":\
+            \ 数组 (5-8 个 hashtag，带#号)\n   - \"image_prompt\": 字符串 (英文画面描述，用于生成封面图)\n\
+            \n# JSON 示例\n{\n  \"title\": \"\U0001F525 2026 必看！...\",\n  \"content\"\
+            : \"家人们！...\\n\\n第一点...\\n\\n你们怎么看？\U0001F447\",\n  \"tags\": [\"#AI\"\
+            , \"#科技\", \"#2026\"],\n  \"image_prompt\": \"A futuristic transparent\
+            \ phone floating in air, cyberpunk style, neon lights, 8k resolution,\
+            \ professional photography\"\n}"
+        selected: false
+        title: Content_Creation
+        type: llm
+        vision:
+          enabled: false
+      height: 88
+      id: '1774329311884'
+      position:
+        x: 684
+        y: 293
+      positionAbsolute:
+        x: 684
+        y: 293
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        code: "import json\nimport re\n\ndef main(raw_json: str) -> dict:\n    \"\"\
+          \"\n    清洗和解析 LLM 输出的 JSON 数据\n    \"\"\"\n    # 处理空输入\n    if not raw_json:\n\
+          \        return {\n            \"success\": False,\n            \"title\"\
+          : \"\",\n            \"content\": \"\",\n            \"tags\": [],\n   \
+          \         \"image_prompt\": \"\",\n            \"error\": \"输入为空\",\n  \
+          \          \"raw_output\": \"\"\n        }\n    \n    # 1. 清理 <think> 思考过程标签\n\
+          \    clean = re.sub(r'<think>.*?</think>', '', raw_json, flags=re.DOTALL)\n\
+          \    \n    # 2. 去除 markdown 代码块标记\n    clean = re.sub(r'^```json\\s*|\\\
+          s*```$', '', clean.strip(), flags=re.MULTILINE)\n    clean = re.sub(r'^```\\\
+          s*|\\s*```$', '', clean, flags=re.MULTILINE)\n    \n    # 3. 清理前后空白\n  \
+          \  clean = clean.strip()\n    \n    # 4. 尝试解析 JSON\n    try:\n        data\
+          \ = json.loads(clean)\n        \n        # 5. 提取并验证字段\n        result =\
+          \ {\n            \"success\": True,\n            \"title\": str(data.get('title',\
+          \ '')),\n            \"content\": str(data.get('content', '')),\n      \
+          \      \"tags\": data.get('tags', []),\n            \"image_prompt\": str(data.get('image_prompt',\
+          \ '')),\n            \"error\": \"\"\n        }\n        \n        # 6.\
+          \ 验证必要字段\n        if not result['title'] or not result['content']:\n   \
+          \         result['success'] = False\n            result['error'] = '缺少必要字段：title\
+          \ 或 content'\n            \n        return result\n        \n    except\
+          \ json.JSONDecodeError as e:\n        # JSON 解析失败\n        return {\n  \
+          \          \"success\": False,\n            \"title\": \"\",\n         \
+          \   \"content\": \"\",\n            \"tags\": [],\n            \"image_prompt\"\
+          : \"\",\n            \"error\": f\"JSON 解析失败：{str(e)}\",\n            \"\
+          raw_output\": raw_json\n        }\n    except Exception as e:\n        #\
+          \ 其他错误\n        return {\n            \"success\": False,\n            \"\
+          title\": \"\",\n            \"content\": \"\",\n            \"tags\": [],\n\
+          \            \"image_prompt\": \"\",\n            \"error\": f\"处理错误：{str(e)}\"\
+          ,\n            \"raw_output\": raw_json\n        }"
+        code_language: python3
+        outputs:
+          content:
+            children: null
+            type: string
+          error:
+            children: null
+            type: string
+          image_prompt:
+            children: null
+            type: string
+          success:
+            children: null
+            type: boolean
+          tags:
+            children: null
+            type: array[string]
+          title:
+            children: null
+            type: string
+        selected: false
+        title: JSON_Cleaner
+        type: code
+        variables:
+        - value_selector:
+          - '1774329311884'
+          - text
+          value_type: string
+          variable: raw_json
+      height: 52
+      id: '1774330520504'
+      position:
+        x: 1032.2182183092582
+        y: 293
+      positionAbsolute:
+        x: 1032.2182183092582
+        y: 293
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        answer: '{{#1774330520504.success#}}{{#1774330520504.title#}}{{#1774330520504.content#}}{{#1774330520504.tags#}}{{#1774330520504.error#}}{{#1774332904032.files#}}'
+        selected: true
+        title: End
+        type: answer
+        variables: []
+      height: 198
+      id: '1774330794198'
+      position:
+        x: 1932.8156182921862
+        y: 293
+      positionAbsolute:
+        x: 1932.8156182921862
+        y: 293
+      selected: true
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        is_team_authorization: true
+        paramSchemas:
+        - auto_generate: null
+          default: kolors
+          form: form
+          human_description:
+            en_US: Select the image generation model. Kolors supports batch_size and
+              guidance_scale, while Qwen Image uses cfg.
+            ja_JP: Select the image generation model. Kolors supports batch_size and
+              guidance_scale, while Qwen Image uses cfg.
+            pt_BR: Select the image generation model. Kolors supports batch_size and
+              guidance_scale, while Qwen Image uses cfg.
+            zh_Hans: 选择图片生成模型。Kolors 支持 batch_size 和 guidance_scale，Qwen Image 使用
+              cfg。
+          label:
+            en_US: Model
+            ja_JP: Model
+            pt_BR: Model
+            zh_Hans: 模型
+          llm_description: ''
+          max: null
+          min: null
+          name: model
+          options:
+          - icon: ''
+            label:
+              en_US: Kwai-Kolors/Kolors
+              ja_JP: Kwai-Kolors/Kolors
+              pt_BR: Kwai-Kolors/Kolors
+              zh_Hans: Kwai-Kolors/Kolors
+            value: kolors
+          - icon: ''
+            label:
+              en_US: Qwen/Qwen-Image
+              ja_JP: Qwen/Qwen-Image
+              pt_BR: Qwen/Qwen-Image
+              zh_Hans: Qwen/Qwen-Image
+            value: qwen_image
+          placeholder: null
+          precision: null
+          required: true
+          scope: null
+          template: null
+          type: select
+        - auto_generate: null
+          default: null
+          form: llm
+          human_description:
+            en_US: The text prompt used to generate the image.
+            ja_JP: The text prompt used to generate the image.
+            pt_BR: The text prompt used to generate the image.
+            zh_Hans: 用于生成图片的文本提示词。
+          label:
+            en_US: Prompt
+            ja_JP: Prompt
+            pt_BR: Prompt
+            zh_Hans: 提示词
+          llm_description: Text prompt describing the image to generate. Works for
+            both text-to-image and image-to-image generation.
+          max: null
+          min: null
+          name: prompt
+          options: []
+          placeholder: null
+          precision: null
+          required: true
+          scope: null
+          template: null
+          type: string
+        - auto_generate: null
+          default: null
+          form: form
+          human_description:
+            en_US: Optional input image URL or base64 data. Provide this for image-to-image
+              generation; leave empty for text-to-image.
+            ja_JP: Optional input image URL or base64 data. Provide this for image-to-image
+              generation; leave empty for text-to-image.
+            pt_BR: Optional input image URL or base64 data. Provide this for image-to-image
+              generation; leave empty for text-to-image.
+            zh_Hans: 可选输入图片 URL 或 base64 数据。填写后为图生图；留空则为文生图。
+          label:
+            en_US: Input Image
+            ja_JP: Input Image
+            pt_BR: Input Image
+            zh_Hans: 输入图片
+          llm_description: ''
+          max: null
+          min: null
+          name: image
+          options: []
+          placeholder: null
+          precision: null
+          required: false
+          scope: null
+          template: null
+          type: string
+        - auto_generate: null
+          default: null
+          form: form
+          human_description:
+            en_US: Optional negative prompt describing what should be avoided in the
+              result. Applicable to both Kolors and Qwen Image.
+            ja_JP: Optional negative prompt describing what should be avoided in the
+              result. Applicable to both Kolors and Qwen Image.
+            pt_BR: Optional negative prompt describing what should be avoided in the
+              result. Applicable to both Kolors and Qwen Image.
+            zh_Hans: 可选的负面提示词，用于描述不希望出现在结果中的内容。Kolors 和 Qwen Image 都可使用。
+          label:
+            en_US: Negative Prompt
+            ja_JP: Negative Prompt
+            pt_BR: Negative Prompt
+            zh_Hans: 负面提示词
+          llm_description: ''
+          max: null
+          min: null
+          name: negative_prompt
+          options: []
+          placeholder: null
+          precision: null
+          required: false
+          scope: null
+          template: null
+          type: string
+        - auto_generate: null
+          default: 1024x1024
+          form: form
+          human_description:
+            en_US: Image size. Use Kolors-recommended sizes when model=Kolors, and
+              Qwen Image-recommended sizes when model=Qwen Image.
+            ja_JP: Image size. Use Kolors-recommended sizes when model=Kolors, and
+              Qwen Image-recommended sizes when model=Qwen Image.
+            pt_BR: Image size. Use Kolors-recommended sizes when model=Kolors, and
+              Qwen Image-recommended sizes when model=Qwen Image.
+            zh_Hans: 图片尺寸。选择 Kolors 时使用 Kolors 推荐尺寸；选择 Qwen Image 时使用 Qwen Image 推荐尺寸。
+          label:
+            en_US: Image Size
+            ja_JP: Image Size
+            pt_BR: Image Size
+            zh_Hans: 图片尺寸
+          llm_description: ''
+          max: null
+          min: null
+          name: image_size
+          options:
+          - icon: ''
+            label:
+              en_US: 1024x1024 (Kolors)
+              ja_JP: 1024x1024 (Kolors)
+              pt_BR: 1024x1024 (Kolors)
+              zh_Hans: 1024x1024 (Kolors)
+            value: 1024x1024
+          - icon: ''
+            label:
+              en_US: 960x1280 (Kolors)
+              ja_JP: 960x1280 (Kolors)
+              pt_BR: 960x1280 (Kolors)
+              zh_Hans: 960x1280 (Kolors)
+            value: 960x1280
+          - icon: ''
+            label:
+              en_US: 768x1024 (Kolors)
+              ja_JP: 768x1024 (Kolors)
+              pt_BR: 768x1024 (Kolors)
+              zh_Hans: 768x1024 (Kolors)
+            value: 768x1024
+          - icon: ''
+            label:
+              en_US: 720x1440 (Kolors)
+              ja_JP: 720x1440 (Kolors)
+              pt_BR: 720x1440 (Kolors)
+              zh_Hans: 720x1440 (Kolors)
+            value: 720x1440
+          - icon: ''
+            label:
+              en_US: 720x1280 (Kolors)
+              ja_JP: 720x1280 (Kolors)
+              pt_BR: 720x1280 (Kolors)
+              zh_Hans: 720x1280 (Kolors)
+            value: 720x1280
+          - icon: ''
+            label:
+              en_US: 1328x1328 (Qwen Image)
+              ja_JP: 1328x1328 (Qwen Image)
+              pt_BR: 1328x1328 (Qwen Image)
+              zh_Hans: 1328x1328 (Qwen Image)
+            value: 1328x1328
+          - icon: ''
+            label:
+              en_US: 1664x928 (Qwen Image)
+              ja_JP: 1664x928 (Qwen Image)
+              pt_BR: 1664x928 (Qwen Image)
+              zh_Hans: 1664x928 (Qwen Image)
+            value: 1664x928
+          - icon: ''
+            label:
+              en_US: 928x1664 (Qwen Image)
+              ja_JP: 928x1664 (Qwen Image)
+              pt_BR: 928x1664 (Qwen Image)
+              zh_Hans: 928x1664 (Qwen Image)
+            value: 928x1664
+          - icon: ''
+            label:
+              en_US: 1472x1140 (Qwen Image)
+              ja_JP: 1472x1140 (Qwen Image)
+              pt_BR: 1472x1140 (Qwen Image)
+              zh_Hans: 1472x1140 (Qwen Image)
+            value: 1472x1140
+          - icon: ''
+            label:
+              en_US: 1140x1472 (Qwen Image)
+              ja_JP: 1140x1472 (Qwen Image)
+              pt_BR: 1140x1472 (Qwen Image)
+              zh_Hans: 1140x1472 (Qwen Image)
+            value: 1140x1472
+          - icon: ''
+            label:
+              en_US: 1584x1056 (Qwen Image)
+              ja_JP: 1584x1056 (Qwen Image)
+              pt_BR: 1584x1056 (Qwen Image)
+              zh_Hans: 1584x1056 (Qwen Image)
+            value: 1584x1056
+          - icon: ''
+            label:
+              en_US: 1056x1584 (Qwen Image)
+              ja_JP: 1056x1584 (Qwen Image)
+              pt_BR: 1056x1584 (Qwen Image)
+              zh_Hans: 1056x1584 (Qwen Image)
+            value: 1056x1584
+          placeholder: null
+          precision: null
+          required: false
+          scope: null
+          template: null
+          type: select
+        - auto_generate: null
+          default: 1
+          form: form
+          human_description:
+            en_US: Number of images to generate in one request. Only effective when
+              model=Kolors; ignored by Qwen Image.
+            ja_JP: Number of images to generate in one request. Only effective when
+              model=Kolors; ignored by Qwen Image.
+            pt_BR: Number of images to generate in one request. Only effective when
+              model=Kolors; ignored by Qwen Image.
+            zh_Hans: 单次请求生成的图片数量。仅在 model=Kolors 时生效；Qwen Image 会忽略该参数。
+          label:
+            en_US: Batch Size
+            ja_JP: Batch Size
+            pt_BR: Batch Size
+            zh_Hans: 生成数量
+          llm_description: ''
+          max: 4
+          min: 1
+          name: batch_size
+          options: []
+          placeholder: null
+          precision: null
+          required: false
+          scope: null
+          template: null
+          type: number
+        - auto_generate: null
+          default: 20
+          form: form
+          human_description:
+            en_US: Number of inference steps for image generation. Applicable to both
+              Kolors and Qwen Image.
+            ja_JP: Number of inference steps for image generation. Applicable to both
+              Kolors and Qwen Image.
+            pt_BR: Number of inference steps for image generation. Applicable to both
+              Kolors and Qwen Image.
+            zh_Hans: 图片生成的推理步数。Kolors 和 Qwen Image 都可使用。
+          label:
+            en_US: Inference Steps
+            ja_JP: Inference Steps
+            pt_BR: Inference Steps
+            zh_Hans: 推理步数
+          llm_description: ''
+          max: 100
+          min: 1
+          name: num_inference_steps
+          options: []
+          placeholder: null
+          precision: null
+          required: false
+          scope: null
+          template: null
+          type: number
+        - auto_generate: null
+          default: 7.5
+          form: form
+          human_description:
+            en_US: Guidance scale for Kolors. Only effective when model=Kolors; ignored
+              by Qwen Image.
+            ja_JP: Guidance scale for Kolors. Only effective when model=Kolors; ignored
+              by Qwen Image.
+            pt_BR: Guidance scale for Kolors. Only effective when model=Kolors; ignored
+              by Qwen Image.
+            zh_Hans: Kolors 的引导强度。仅在 model=Kolors 时生效；Qwen Image 会忽略该参数。
+          label:
+            en_US: Guidance Scale
+            ja_JP: Guidance Scale
+            pt_BR: Guidance Scale
+            zh_Hans: 引导强度
+          llm_description: ''
+          max: 20
+          min: 0
+          name: guidance_scale
+          options: []
+          placeholder: null
+          precision: null
+          required: false
+          scope: null
+          template: null
+          type: number
+        - auto_generate: null
+          default: 4
+          form: form
+          human_description:
+            en_US: CFG scale for Qwen Image. Only effective when model=Qwen Image;
+              ignored by Kolors.
+            ja_JP: CFG scale for Qwen Image. Only effective when model=Qwen Image;
+              ignored by Kolors.
+            pt_BR: CFG scale for Qwen Image. Only effective when model=Qwen Image;
+              ignored by Kolors.
+            zh_Hans: Qwen Image 的 CFG 强度。仅在 model=Qwen Image 时生效；Kolors 会忽略该参数。
+          label:
+            en_US: CFG Scale
+            ja_JP: CFG Scale
+            pt_BR: CFG Scale
+            zh_Hans: CFG 强度
+          llm_description: ''
+          max: 20
+          min: 0.1
+          name: cfg
+          options: []
+          placeholder: null
+          precision: null
+          required: false
+          scope: null
+          template: null
+          type: number
+        - auto_generate: null
+          default: null
+          form: form
+          human_description:
+            en_US: Optional seed for reproducible results. Applicable to both Kolors
+              and Qwen Image.
+            ja_JP: Optional seed for reproducible results. Applicable to both Kolors
+              and Qwen Image.
+            pt_BR: Optional seed for reproducible results. Applicable to both Kolors
+              and Qwen Image.
+            zh_Hans: 可选随机种子，用于复现生成结果。Kolors 和 Qwen Image 都可使用。
+          label:
+            en_US: Seed
+            ja_JP: Seed
+            pt_BR: Seed
+            zh_Hans: 种子
+          llm_description: ''
+          max: 9999999999
+          min: 0
+          name: seed
+          options: []
+          placeholder: null
+          precision: null
+          required: false
+          scope: null
+          template: null
+          type: number
+        params:
+          batch_size: ''
+          cfg: ''
+          guidance_scale: ''
+          image: ''
+          image_size: ''
+          model: ''
+          negative_prompt: ''
+          num_inference_steps: ''
+          prompt: ''
+          seed: ''
+        plugin_id: langgenius/siliconflow_tool
+        plugin_unique_identifier: langgenius/siliconflow_tool:0.0.7@a1652b79778ace18bee0b33b46a13272d519077c1dc42fa0b2fa425fc2358204
+        provider_icon: /console/api/workspaces/current/plugin/icon?tenant_id=aea32474-f395-4c8a-a54f-fb49168dc286&filename=0179a4422f60cc28de38c7b3395b8504c9a7516c050d355849784a46bcea3b91.svg
+        provider_id: langgenius/siliconflow_tool/siliconflow
+        provider_name: langgenius/siliconflow_tool/siliconflow
+        provider_type: builtin
+        selected: false
+        title: Image Generate
+        tool_configurations:
+          batch_size:
+            type: constant
+            value: 1
+          cfg:
+            type: constant
+            value: 4
+          guidance_scale:
+            type: constant
+            value: 7.5
+          image:
+            type: mixed
+            value: null
+          image_size:
+            type: constant
+            value: 1024x1024
+          model:
+            type: constant
+            value: qwen_image
+          negative_prompt:
+            type: mixed
+            value: null
+          num_inference_steps:
+            type: constant
+            value: 20
+          seed:
+            type: constant
+            value: null
+        tool_description: Generate images with SiliconFlow using the current Kolors
+          or Qwen Image models.
+        tool_label: Image Generate
+        tool_name: image_generate
+        tool_node_version: '2'
+        tool_parameters:
+          prompt:
+            type: mixed
+            value: '{{#1774330520504.image_prompt#}},8k resolution, professional photography,
+              high detail, studio lighting'
+        type: tool
+      height: 296
+      id: '1774332904032'
+      position:
+        x: 1416.6038042225866
+        y: -106.9533549192381
+      positionAbsolute:
+        x: 1416.6038042225866
+        y: -106.9533549192381
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    viewport:
+      x: 89.54976446038336
+      y: 254.32019042014963
+      zoom: 0.8040888484979245
+  rag_pipeline_variables: []

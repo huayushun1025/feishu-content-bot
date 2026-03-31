@@ -1,0 +1,979 @@
+{
+  "name": "飞书内容生成与记录-统一入口-v6-免环境变量版",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://172.21.203.229/v1/chat-messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer app-3VPMdOvfcG9TqNxFLt0Jbdw8"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n  (() => {\n    const root = $('入口参数标准化').first()?.json || {};\n    const cur = $json || {};\n\n    const topic = String(cur.hot_topic || cur.query || cur.topic || root.input_topic || root.hot_topic || root.query || root.topic || '').trim();\n    const platform = String(cur.platform || root.platform || 'xiaohongshu').trim() || 'xiaohongshu';\n    const tone = String(cur.tone || root.tone || '专业').trim() || '专业';\n    const user = String(cur.user || root.user || 'n8n-user').trim() || 'n8n-user';\n\n    const cid = String(cur.conversation_id || root.conversation_id || '').trim();\n    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cid);\n\n    const finalTopic = topic || '未提供话题';\n\n    const body = {\n      query: finalTopic,\n      inputs: {\n        hot_topic: finalTopic,\n        platform,\n        tone\n      },\n      response_mode: 'blocking',\n      user\n    };\n\n    if (isUuid) body.conversation_id = cid;\n    return body;\n  })()\n}}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -320,
+        0
+      ],
+      "id": "619215cd-703f-4444-a224-49741c753c4c",
+      "name": "从dify获取数据"
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputItems = $input.all();\nconst results = [];\nconst reqItems = $items('入口参数标准化', 0, 0);\nconst req = reqItems.length ? (reqItems[0].json || {}) : {};\nconst DIFY_BASE_URL = 'http://172.21.203.229';\n\nfunction parseAnswer(answerText) {\n  const result = { title: '', content: '', tags: [], images: [] };\n  if (!answerText || typeof answerText !== 'string') return result;\n\n  let cleanText = answerText.replace(/^True/, '').trim();\n  cleanText = cleanText.replace(/\\\\r\\\\n|\\\\n|\\\\r/g, '\\n').replace(/\\r\\n?/g, '\\n');\n\n  const imageRegex = /!?\\[([^\\]]*)\\]\\(\\s*([^)]+?)\\s*\\)/gs;\n  const seenImageUrls = new Set();\n\n  for (const match of cleanText.matchAll(imageRegex)) {\n    const imageName = (match[1] || 'image.png').trim();\n    const rawUrl = (match[2] || '').trim().replace(/\\s+/g, '');\n    if (!rawUrl) continue;\n    const fullUrl = /^https?:\\/\\//i.test(rawUrl) ? rawUrl : DIFY_BASE_URL + rawUrl;\n    if (seenImageUrls.has(fullUrl)) continue;\n    seenImageUrls.add(fullUrl);\n    result.images.push({ name: imageName || 'image.png', url: fullUrl, type: 'image' });\n  }\n\n  cleanText = cleanText.replace(imageRegex, ' ').trim();\n  const lines = cleanText.split('\\n');\n  let titleFound = false;\n\n  for (const raw of lines) {\n    const line = String(raw || '').trim();\n    if (!line) continue;\n\n    const tagMatches = [...line.matchAll(/#([^#\\s][^#]*?)(?=#|\\s|$)/g)];\n    if (tagMatches.length > 0) {\n      for (const m of tagMatches) {\n        const cleanedTag = String(m[1] || '')\n          .replace(/^#+|#+$/g, '')\n          .replace(/[，,。.!！?？;；:：]+$/g, '')\n          .trim();\n        if (cleanedTag && !result.tags.includes(cleanedTag)) result.tags.push(cleanedTag);\n      }\n      continue;\n    }\n\n    if (!titleFound) {\n      const titleEnd = line.search(/[！!？?]|姐妹们|最近被/);\n      result.title = (titleEnd > 0 ? line.substring(0, titleEnd) : line.substring(0, 40)).trim();\n      titleFound = true;\n      continue;\n    }\n\n    result.content += line + '\\n';\n  }\n\n  result.content = result.content.replace(/\\r?\\n+/g, ' ').replace(/\\s+/g, ' ').trim();\n  result.tags = result.tags\n    .map(t => String(t || '').replace(/^#+|#+$/g, '').replace(/[\\s\\u3000]+/g, '').trim())\n    .filter((t, i, arr) => t && arr.indexOf(t) === i);\n\n  return result;\n}\n\nfor (const item of inputItems) {\n  const data = item.json || {};\n\n  const result = {\n    status: 'pending',\n    error: null,\n    timestamp: new Date().toISOString(),\n    platform: String(req.platform || data.platform || 'xiaohongshu'),\n    tone: String(req.tone || data.tone || '专业'),\n    input_topic: String(req.input_topic || req.hot_topic || req.query || data.input_topic || data.hot_topic || data.query || '').trim(),\n    output_topic: '',\n    topic: '',\n    title: '',\n    content: '',\n    tags: [],\n    images: [],\n    image_count: 0,\n    conversation_id: String(req.conversation_id || data.conversation_id || ''),\n    message_id: String(req.message_id || data.message_id || data.id || ''),\n    event_id: String(req.event_id || data.event_id || ''),\n    trace_id: String(req.trace_id || data.trace_id || ''),\n    feishu_chat_id: String(req.feishu_chat_id || data.feishu_chat_id || ''),\n    source_event_type: String(req.source_event_type || data.source_event_type || 'manual'),\n    task_id: '',\n    tokens_used: 0,\n    latency: 0,\n    cost: 0\n  };\n\n  try {\n    result.task_id = String(data.task_id || '');\n    const usage = data?.metadata?.usage || data?.usage || {};\n    result.tokens_used = Number(usage.total_tokens ?? usage.totalTokens ?? 0);\n    result.latency = Number(usage.latency ?? usage.response_latency ?? 0);\n\n    const rawPrice = usage.total_price ?? usage.totalPrice ?? usage.price ?? 0;\n    const parsedPrice = Number(rawPrice);\n    const price = Number.isFinite(parsedPrice) ? parsedPrice : 0;\n    const currency = String(usage.currency || 'USD').toUpperCase();\n    const usdToCny = 7.2;\n    result.cost = (currency === 'CNY' || currency === 'RMB')\n      ? Number(price.toFixed(6))\n      : Number((price * usdToCny).toFixed(6));\n\n    if (data.answer) {\n      const parsed = parseAnswer(data.answer);\n      result.title = parsed.title;\n      result.content = parsed.content;\n      result.tags = parsed.tags;\n      result.images = parsed.images;\n      result.image_count = parsed.images.length;\n      result.output_topic = result.tags.length > 0\n        ? result.tags[0]\n        : result.title.substring(0, 20).replace(/[🔥😤❌✅💡]/g, '').trim();\n      result.topic = result.input_topic || result.output_topic || '未提供话题';\n      if (result.title || result.content) {\n        result.status = 'success';\n      } else {\n        result.status = 'failed';\n        result.error = '未能解析出有效内容';\n      }\n    } else {\n      result.status = 'failed';\n      result.error = 'answer 字段为空';\n      result.topic = result.input_topic || '未提供话题';\n    }\n  } catch (error) {\n    result.status = 'failed';\n    result.error = error.message;\n    result.topic = result.input_topic || '未提供话题';\n  }\n\n  results.push({ json: result });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16,
+        0
+      ],
+      "id": "036ee1de-5963-4ddf-9d6d-d37c8392bca8",
+      "name": "清洗数据"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "4c871cb4-f8cb-4da1-af45-97e80bc7970c",
+              "leftValue": "={{$json.status}}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        256,
+        0
+      ],
+      "id": "6c3d34df-c9ae-468a-88e1-4acb9f2747d8",
+      "name": "判断节点"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.feishu.cn/open-apis/bot/v2/hook/a08f3b1e-1119-4d3e-ad04-e71795787235",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"msg_type\": \"interactive\",\n  \"card\": {\n    \"header\": {\n      \"title\": {\n        \"tag\": \"plain_text\",\n        \"content\": \"🎉 小红书笔记生成完成\"\n      },\n      \"template\": \"green\"\n    },\n    \"elements\": [\n      {\n        \"tag\": \"div\",\n        \"fields\": [\n          {\n            \"is_short\": true,\n            \"text\": {\n              \"tag\": \"lark_md\",\n              \"content\": \"**📌 输入话题**\\n{{$json.input_topic || $json.topic || '-'}}\"\n            }\n          },\n          {\n            \"is_short\": true,\n            \"text\": {\n              \"tag\": \"lark_md\",\n              \"content\": \"**🖼️ 图片**\\n{{$json.image_count || 0}} 张\"\n            }\n          }\n        ]\n      },\n      {\n        \"tag\": \"div\",\n        \"text\": {\n          \"tag\": \"lark_md\",\n          \"content\": \"**🧠 输出话题**\\n{{$json.output_topic || '-'}}\"\n        }\n      },\n      {\n        \"tag\": \"div\",\n        \"text\": {\n          \"tag\": \"lark_md\",\n          \"content\": \"**📝 标题**\\n{{$json.title || '-'}}\"\n        }\n      },\n      {\n        \"tag\": \"div\",\n        \"text\": {\n          \"tag\": \"lark_md\",\n          \"content\": \"**🏷️ 标签**\\n{{ Array.isArray($json.tags) ? $json.tags.join(', ') : ($json.tags || '-') }}\"\n        }\n      },\n      {\n        \"tag\": \"hr\"\n      },\n      {\n        \"tag\": \"div\",\n        \"fields\": [\n          {\n            \"is_short\": true,\n            \"text\": {\n              \"tag\": \"lark_md\",\n              \"content\": \"**✅ 状态**\\n{{$json.status || 'success'}}\"\n            }\n          },\n          {\n            \"is_short\": true,\n            \"text\": {\n              \"tag\": \"lark_md\",\n              \"content\": \"**⏱️ 耗时**\\n{{$json.latency || 0}}秒\"\n            }\n          },\n          {\n            \"is_short\": true,\n            \"text\": {\n              \"tag\": \"lark_md\",\n              \"content\": \"**💰 成本**\\n¥{{$json.cost || 0}}\"\n            }\n          },\n          {\n            \"is_short\": true,\n            \"text\": {\n              \"tag\": \"lark_md\",\n              \"content\": \"**🕐 时间**\\n{{$json.timestamp || '-'}}\"\n            }\n          }\n        ]\n      },\n      {\n        \"tag\": \"note\",\n        \"elements\": [\n          {\n            \"tag\": \"plain_text\",\n            \"content\": \"trace_id: {{$json.trace_id || '-'}} | event_id: {{$json.event_id || '-'}}\"\n          }\n        ]\n      }\n    ]\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        640,
+        -96
+      ],
+      "id": "61cc5deb-3259-420a-8797-82c53e6b10ea",
+      "name": "成功飞书通知"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.feishu.cn/open-apis/bot/v2/hook/a08f3b1e-1119-4d3e-ad04-e71795787235",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"msg_type\": \"interactive\",\n  \"card\": {\n    \"header\": {\n      \"title\": {\n        \"tag\": \"plain_text\",\n        \"content\": \"❌ 内容生成失败\"\n      },\n      \"template\": \"red\"\n    },\n    \"elements\": [\n      {\n        \"tag\": \"div\",\n        \"text\": {\n          \"tag\": \"lark_md\",\n          \"content\": \"**❗ 错误信息**\\n{{$json.error || '未知错误'}}\"\n        }\n      },\n      {\n        \"tag\": \"div\",\n        \"fields\": [\n          {\n            \"is_short\": true,\n            \"text\": {\n              \"tag\": \"lark_md\",\n              \"content\": \"**📌 输入话题**\\n{{$json.input_topic || $json.topic || '-'}}\"\n            }\n          },\n          {\n            \"is_short\": true,\n            \"text\": {\n              \"tag\": \"lark_md\",\n              \"content\": \"**🕐 时间**\\n{{$json.timestamp || '-'}}\"\n            }\n          }\n        ]\n      },\n      {\n        \"tag\": \"note\",\n        \"elements\": [\n          {\n            \"tag\": \"plain_text\",\n            \"content\": \"trace_id: {{$json.trace_id || '-'}} | event_id: {{$json.event_id || '-'}}\"\n          }\n        ]\n      }\n    ]\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        640,
+        64
+      ],
+      "id": "448cdff3-785c-4f37-a2aa-1639aba10063",
+      "name": "失败飞书通知节点"
+    },
+    {
+      "parameters": {
+        "resource": "bitable",
+        "operation": "bitable:table:record:add",
+        "app_toke": "E5qHbkk5ba3UzfsiY6acWDEqnzb",
+        "table_id": "tblE9jzaMDHIOK81",
+        "client_toke": "=",
+        "body": "={{ JSON.stringify({ fields: $json.feishu_fields }) }}"
+      },
+      "type": "n8n-nodes-feishu-lite.feishuNode",
+      "typeVersion": 1,
+      "position": [
+        640,
+        -288
+      ],
+      "id": "779eea5a-9c06-45a8-9c5d-92990efb568c",
+      "name": "写入飞书多维表格",
+      "credentials": {
+        "feishuCredentialsApi": {
+          "id": "nKb8NbeKGtmHRgaC",
+          "name": "Feishu account"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"app_id\":\"cli_a94e022050b9dcd6\",\"app_secret\":\"BLZabEhmImM2M8jDts4VGgLI7t4fFsib\"}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        480,
+        -240
+      ],
+      "id": "19acf1d2-2580-4c4e-9f3c-bad09b1b5fde",
+      "name": "获取飞书tenant_token"
+    },
+    {
+      "parameters": {
+        "jsCode": "const token = $json.tenant_access_token;\nconst srcItems = $items('判断节点', 0, 0);\nreturn srcItems.map(item => ({ json: { ...item.json, tenant_access_token: token } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        736,
+        -240
+      ],
+      "id": "229b00fe-2fa3-4bfe-a047-989fa8d3e6eb",
+      "name": "注入飞书token"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Array.isArray($json.images) ? $json.images.length : 0 }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        960,
+        -240
+      ],
+      "id": "16a2a969-f17d-434d-a03a-a10641e16ecd",
+      "name": "是否有图片"
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $json;\nconst images = Array.isArray(base.images) ? base.images : [];\nreturn images\n  .map((img, idx) => {\n    const image_url = typeof img === 'string' ? img : (img.url || '');\n    const image_name = typeof img === 'string' ? `image_${idx}.png` : (img.name || `image_${idx}.png`);\n    return { json: { ...base, image_url, image_name, idx } };\n  })\n  .filter(i => i.json.image_url);"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1184,
+        -384
+      ],
+      "id": "86d386ff-95a1-41c7-bd48-da46f9a279e9",
+      "name": "拆分图片"
+    },
+    {
+      "parameters": {
+        "url": "={{$json.image_url}}",
+        "responseFormat": "file",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1408,
+        -384
+      ],
+      "id": "2309050e-947c-4484-9076-cf5875e5078e",
+      "name": "下载图片"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.feishu.cn/open-apis/drive/v1/medias/upload_all",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $json.tenant_access_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "file_name",
+              "value": "={{$json.image_name || ('dify_' + $json.idx + '.png')}}"
+            },
+            {
+              "name": "parent_type",
+              "value": "bitable_file"
+            },
+            {
+              "name": "parent_node",
+              "value": "E5qHbkk5ba3UzfsiY6acWDEqnzb"
+            },
+            {
+              "name": "size",
+              "value": "={{ String($json.file_size_bytes) }}"
+            },
+            {
+              "name": "file",
+              "parameterType": "formBinaryData",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1632,
+        -384
+      ],
+      "id": "eb917ee4-edf4-485b-97b6-0ba3be118cc2",
+      "name": "上传图片到飞书"
+    },
+    {
+      "parameters": {
+        "jsCode": "const uploaded = $input.all();\nif (!uploaded.length) return [];\n\n// 关键：从上传前的原始数据节点拿完整字段，避免被上传响应覆盖\nconst srcItems = $items('注入飞书token', 0, 0);\nconst base = srcItems.length ? { ...srcItems[0].json } : {};\n\nconst image_file_tokens = uploaded\n  .map(i => i.json?.data?.file_token || i.json?.file_token)\n  .filter(Boolean);\n\nbase.image_file_tokens = image_file_tokens;\nbase.image_count = image_file_tokens.length;\n\nreturn [{ json: base }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1856,
+        -384
+      ],
+      "id": "af17eb26-7c99-49de-a9ab-b9ecafb66861",
+      "name": "聚合图片token"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ...$json, image_file_tokens: [], image_count: Number($json.image_count ?? 0) } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1184,
+        -96
+      ],
+      "id": "6e755527-b996-47ae-829c-862d1fa1348f",
+      "name": "无图默认值"
+    },
+    {
+      "parameters": {
+        "jsCode": "const tagsText = Array.isArray($json.tags) ? $json.tags.join(' ') : String($json.tags ?? '');\nconst content = String($json.content ?? '').replace(/\\r?\\n+/g, ' ').replace(/\\s+/g, ' ').trim();\nconst imageTokens = Array.isArray($json.image_file_tokens) ? $json.image_file_tokens : [];\nconst imageLinks = Array.isArray($json.images)\n  ? $json.images.map(i => typeof i === 'string' ? i : (i.url || '')).filter(Boolean).join('\\n')\n  : '';\nconst inputTopic = String($json.input_topic || $json.topic || '未定义').trim() || '未定义';\n\nreturn [{\n  json: {\n    ...$json,\n    feishu_fields: {\n      '时间': Date.now(),\n      '话题': inputTopic,\n      '标题': String($json.title ?? '未定义'),\n      '标签': tagsText,\n      '图片数量': Number($json.image_count ?? imageTokens.length),\n      '图片': imageTokens.map(t => ({ file_token: t })),\n      '图片链接': imageLinks,\n      '状态': String($json.status ?? 'success'),\n      '耗时（秒）': Number($json.latency ?? 0),\n      '成本（元）': Number(Number($json.cost ?? 0).toFixed(6)),\n      '内容': content,\n      '错误信息': String($json.error ?? '')\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        -240
+      ],
+      "id": "7a655be9-8670-49e0-b0d1-f0c37882b203",
+      "name": "构造写表字段"
+    },
+    {
+      "parameters": {
+        "jsCode": "const out = [];\nfor (let i = 0; i < items.length; i++) {\n  const item = items[i];\n  const buf = await this.helpers.getBinaryDataBuffer(i, 'data');\n  out.push({\n    json: { ...item.json, file_size_bytes: buf.length },\n    binary: item.binary\n  });\n}\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        -384
+      ],
+      "id": "97347f84-1552-4ca8-a63d-cca42c9b369a",
+      "name": "计算文件大小"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "feishu-content-generate-v6",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -860,
+        -180
+      ],
+      "id": "4ecc4016-8d03-40d5-8462-dddc2d019283",
+      "name": "统一入口Webhook",
+      "webhookId": "a0ea2aab-64b6-49a5-8d54-3469d27810f7"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -860,
+        20
+      ],
+      "id": "2bd0583d-aeef-432f-8641-708db401523d",
+      "name": "手动测试触发"
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = ($json.body && typeof $json.body === 'object') ? $json.body : $json;\nconst eventType = String(payload?.header?.event_type || payload?.event_type || '');\n\nif (eventType && eventType !== 'im.message.receive_v1') {\n  return [];\n}\n\nconst senderType = String(payload?.event?.sender?.sender_type || '').toLowerCase();\nif (senderType && senderType !== 'user') {\n  return [];\n}\n\nconst event_id = String(payload?.header?.event_id || payload?.event_id || '').trim();\nconst message_id = String(payload?.event?.message?.message_id || '').trim();\n\nif (event_id) {\n  const sd = $getWorkflowStaticData('global');\n  if (!sd.seenEvents || typeof sd.seenEvents !== 'object') sd.seenEvents = {};\n\n  const now = Date.now();\n  const ttl = 12 * 60 * 60 * 1000;\n  for (const [k, v] of Object.entries(sd.seenEvents)) {\n    if (!v || (now - Number(v)) > ttl) delete sd.seenEvents[k];\n  }\n\n  if (sd.seenEvents[event_id]) {\n    return [];\n  }\n  sd.seenEvents[event_id] = now;\n}\n\nlet messageText = '';\nconst rawContent = payload?.event?.message?.content;\nif (typeof rawContent === 'string' && rawContent.trim()) {\n  try {\n    const parsed = JSON.parse(rawContent);\n    messageText = String(parsed.text || '').trim();\n  } catch {\n    messageText = rawContent.trim();\n  }\n} else if (rawContent && typeof rawContent === 'object') {\n  messageText = String(rawContent.text || '').trim();\n}\n\nmessageText = messageText\n  .replace(/<at\\b[^>]*>.*?<\\/at>/g, ' ')\n  .replace(/@_user_\\d+/g, ' ')\n  .replace(/\\s+/g, ' ')\n  .trim();\n\nconst kvMap = {};\nconst kvRegex = /(话题|topic|平台|platform|语气|tone)\\s*[:：=]\\s*(.+?)(?=\\s+(?:话题|topic|平台|platform|语气|tone)\\s*[:：=]|$)/ig;\nlet m;\nwhile ((m = kvRegex.exec(messageText)) !== null) {\n  kvMap[String(m[1]).toLowerCase()] = String(m[2] || '').trim();\n}\n\nconst directTopic = String($json.hot_topic ?? $json.topic ?? $json['话题'] ?? payload.hot_topic ?? payload.topic ?? payload['话题'] ?? '').trim();\nconst directPlatform = String($json.platform ?? $json['平台'] ?? payload.platform ?? payload['平台'] ?? '').trim();\nconst directTone = String($json.tone ?? $json['语气'] ?? payload.tone ?? payload['语气'] ?? '').trim();\n\nconst parsedTopic = kvMap['话题'] || kvMap['topic'] || '';\nconst parsedPlatform = kvMap['平台'] || kvMap['platform'] || '';\nconst parsedTone = kvMap['语气'] || kvMap['tone'] || '';\n\nconst freeTopic = messageText\n  .replace(/^生成笔记\\s*/i, '')\n  .replace(/^(话题|topic)\\s*[:：=]\\s*/i, '')\n  .trim();\n\nconst input_topic = directTopic || parsedTopic || freeTopic || messageText || '未提供话题';\nconst platform = directPlatform || parsedPlatform || 'xiaohongshu';\nconst tone = directTone || parsedTone || '专业';\n\nconst user = String(payload?.event?.sender?.sender_id?.open_id || $json.user || payload.user || 'n8n-user');\nconst conversation_id = String($json.conversation_id || payload.conversation_id || '').trim();\nconst feishu_chat_id = String(payload?.event?.message?.chat_id || '');\nconst trace_id = `${event_id || message_id || 'manual'}_${Date.now()}`;\n\nreturn [{\n  json: {\n    query: input_topic,\n    hot_topic: input_topic,\n    input_topic,\n    platform,\n    tone,\n    user,\n    conversation_id,\n    source_event_type: eventType || 'manual',\n    feishu_chat_id,\n    event_id,\n    message_id,\n    trace_id\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -600,
+        -80
+      ],
+      "id": "c6729370-c83b-4f45-b37f-fcb455dcc60b",
+      "name": "入口参数标准化"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ($json.challenge || $json.body?.challenge) ? '1' : '0' }}",
+              "rightValue": "1",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -380,
+        -180
+      ],
+      "id": "4363e010-9bb0-4183-8efe-fd4beaa7e3f5",
+      "name": "是否Challenge校验"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { challenge: ($json.challenge || $json.body?.challenge || \"\") } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -120,
+        -260
+      ],
+      "id": "0d1f005e-7eef-4452-add1-12628f34e186",
+      "name": "返回Challenge"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { code: 0, msg: \"ok\" } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -120,
+        -120
+      ],
+      "id": "12fb211c-69af-41df-8948-387d9c15613f",
+      "name": "快速响应OK"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fromWrite = $json || {};\nconst srcItems = $items('构造写表字段', 0, 0);\nconst base = srcItems.length ? srcItems[0].json : {};\n\nconst tags = Array.isArray(base.tags)\n  ? base.tags\n  : (typeof base.tags === 'string' ? base.tags.split(/[\\s,，]+/).filter(Boolean) : []);\n\nreturn [{\n  json: {\n    topic: base.input_topic ?? base.topic ?? base.feishu_fields?.['话题'] ?? '',\n    input_topic: base.input_topic ?? base.topic ?? '',\n    output_topic: base.output_topic ?? '',\n    image_count: Number(base.image_count ?? base.feishu_fields?.['图片数量'] ?? 0),\n    title: base.title ?? base.feishu_fields?.['标题'] ?? '',\n    tags,\n    status: base.status ?? base.feishu_fields?.['状态'] ?? 'success',\n    latency: Number(base.latency ?? base.feishu_fields?.['耗时（秒）'] ?? 0),\n    cost: Number(base.cost ?? base.feishu_fields?.['成本（元）'] ?? 0),\n    timestamp: base.timestamp ?? new Date().toISOString(),\n    trace_id: base.trace_id ?? '',\n    event_id: base.event_id ?? '',\n    record_id: fromWrite?.data?.record?.record_id || fromWrite?.record_id || '',\n    error: fromWrite?.error?.message || fromWrite?.error || ''\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        -288
+      ],
+      "id": "42dd051c-479e-4255-9473-79776a09ba7e",
+      "name": "组装成功通知数据"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.feishu_chat_id ? \"1\" : \"0\" }}",
+              "rightValue": "1",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -380,
+        -20
+      ],
+      "id": "5ef3aaa8-4718-42ef-9e92-81e032724873",
+      "name": "是否需要即时回复"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"app_id\":\"cli_a94e022050b9dcd6\",\"app_secret\":\"BLZabEhmImM2M8jDts4VGgLI7t4fFsib\"}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -140,
+        -120
+      ],
+      "id": "60cf81b7-a031-4a60-b5b2-fdd342704f2d",
+      "name": "获取飞书token(即时回复)"
+    },
+    {
+      "parameters": {
+        "jsCode": "const token = $json.tenant_access_token;\nconst srcItems = $items('是否需要即时回复', 0, 0);\nconst base = srcItems.length ? srcItems[0].json : {};\nreturn [{ json: { ...base, tenant_access_token_reply: token } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        100,
+        -120
+      ],
+      "id": "2b4b0b52-79f2-4c74-ba76-c2d3be1b763b",
+      "name": "注入即时回复token"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=chat_id",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ 'Bearer ' + $json.tenant_access_token_reply }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { receive_id: $json.feishu_chat_id, msg_type: 'text', content: JSON.stringify({ text: '已收到你的请求，正在生成中（约30-60秒）...' }) } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        340,
+        -120
+      ],
+      "id": "bb70dd56-e2be-4368-a344-1bd7015a60d8",
+      "name": "即时回复处理中"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.data?.record?.record_id ? \"1\" : \"0\" }}",
+              "rightValue": "1",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "ee6a7de8-8e76-4ee7-9a35-0f4d37c916b1",
+      "name": "写表是否成功",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2870,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const writeRes = $json || {};\nconst srcItems = $items('构造写表字段', 0, 0);\nconst base = srcItems.length ? srcItems[0].json : {};\nconst rawErr = writeRes?.error?.message || writeRes?.error || writeRes?.msg || '写入飞书多维表格失败';\n\nreturn [{\n  json: {\n    status: 'failed',\n    error: String(rawErr),\n    topic: base.input_topic || base.topic || '',\n    input_topic: base.input_topic || base.topic || '',\n    output_topic: base.output_topic || '',\n    title: base.title || '',\n    tags: Array.isArray(base.tags) ? base.tags : [],\n    latency: Number(base.latency || 0),\n    cost: Number(base.cost || 0),\n    timestamp: base.timestamp || new Date().toISOString(),\n    trace_id: base.trace_id || '',\n    event_id: base.event_id || ''\n  }\n}];"
+      },
+      "id": "b8f2c6c8-49ba-4e5a-8ee6-8e0d7b8e3e80",
+      "name": "组装写表失败数据",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3090,
+        140
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "从dify获取数据": {
+      "main": [
+        [
+          {
+            "node": "清洗数据",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "清洗数据": {
+      "main": [
+        [
+          {
+            "node": "判断节点",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "判断节点": {
+      "main": [
+        [
+          {
+            "node": "获取飞书tenant_token",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "失败飞书通知节点",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "成功飞书通知": {
+      "main": [
+        []
+      ]
+    },
+    "获取飞书tenant_token": {
+      "main": [
+        [
+          {
+            "node": "注入飞书token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "注入飞书token": {
+      "main": [
+        [
+          {
+            "node": "是否有图片",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "是否有图片": {
+      "main": [
+        [
+          {
+            "node": "拆分图片",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "无图默认值",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "拆分图片": {
+      "main": [
+        [
+          {
+            "node": "下载图片",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "下载图片": {
+      "main": [
+        [
+          {
+            "node": "计算文件大小",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "上传图片到飞书": {
+      "main": [
+        [
+          {
+            "node": "聚合图片token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "聚合图片token": {
+      "main": [
+        [
+          {
+            "node": "构造写表字段",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "无图默认值": {
+      "main": [
+        [
+          {
+            "node": "构造写表字段",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "构造写表字段": {
+      "main": [
+        [
+          {
+            "node": "写入飞书多维表格",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "写入飞书多维表格": {
+      "main": [
+        [
+          {
+            "node": "写表是否成功",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "计算文件大小": {
+      "main": [
+        [
+          {
+            "node": "上传图片到飞书",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "统一入口Webhook": {
+      "main": [
+        [
+          {
+            "node": "是否Challenge校验",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "手动测试触发": {
+      "main": [
+        [
+          {
+            "node": "入口参数标准化",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "入口参数标准化": {
+      "main": [
+        [
+          {
+            "node": "是否需要即时回复",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "是否Challenge校验": {
+      "main": [
+        [
+          {
+            "node": "返回Challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "快速响应OK",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "入口参数标准化",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "组装成功通知数据": {
+      "main": [
+        [
+          {
+            "node": "成功飞书通知",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "是否需要即时回复": {
+      "main": [
+        [
+          {
+            "node": "获取飞书token(即时回复)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "从dify获取数据",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "从dify获取数据",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "获取飞书token(即时回复)": {
+      "main": [
+        [
+          {
+            "node": "注入即时回复token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "注入即时回复token": {
+      "main": [
+        [
+          {
+            "node": "即时回复处理中",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "即时回复处理中": {
+      "main": []
+    },
+    "写表是否成功": {
+      "main": [
+        [
+          {
+            "node": "组装成功通知数据",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "组装写表失败数据",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "组装写表失败数据": {
+      "main": [
+        [
+          {
+            "node": "失败飞书通知节点",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9b0951c3-55ba-4025-8f57-2c1037cb6cc3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c2c94a0ac7bd4dad55698058ab3c312231b35aa6b96ed49536b44febaf32fe8a"
+  },
+  "id": "yPd2qRwnD7U7Yy5k",
+  "tags": []
+}

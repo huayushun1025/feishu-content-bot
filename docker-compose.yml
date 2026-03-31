@@ -1,0 +1,92 @@
+version: '3'
+
+services:
+  # ===========================================
+  # n8n 工作流引擎
+  # ===========================================
+  n8n:
+    image: n8nio/n8n
+    restart: always
+    ports:
+      - "5678:5678"
+    environment:
+      # 基础认证
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=change_me_in_production
+      # Webhook URL（填入你的 ngrok 域名，末尾带斜杠）
+      - WEBHOOK_URL=https://your-ngrok-domain.ngrok.io/
+      # 协议
+      - N8N_PROTOCOL=https
+      - NODE_ENV=production
+      # 禁用广场和提示（可选）
+      - N8N communityPackages.enabled=false
+      # 高级功能（可选）
+      # - N8N_EXECUTIONS_DATA_SAVE_ON_ERROR=all
+      # - N8N_EXECUTIONS_DATA_SAVE_ON_SUCCESS=all
+      # - N8N_EXECUTIONS_DATA_SAVE_ON_TIMEOUT=all
+      # - N8N_EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS=true
+    volumes:
+      - ./n8n/data:/home/node/.n8n
+    networks:
+      - feishu-network
+
+  # ===========================================
+  # Dify 后端服务（可选，如果你没有现成的 Dify）
+  # ===========================================
+  # 如果你已有 Dify 服务，可以注释掉这部分
+  dify:
+    image: langgenius/dify/api:0.6.10
+    restart: always
+    environment:
+      - INIT=true
+      - CONSOLE_WEB_URL=http://localhost
+      - SERVICE_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      - DB_USERNAME=postgres
+      - DB_PASSWORD=dify123456
+      - DB_HOST=dify-db
+      - DB_PORT=5432
+      - DB_DATABASE=dify
+      - REDIS_HOST=dify-redis
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=dify123456
+    volumes:
+      - ./dify/db:/data/postgres
+      - ./dify/redis:/data/redis
+    depends_on:
+      - dify-db
+      - dify-redis
+    networks:
+      - feishu-network
+
+  dify-db:
+    image: postgres:15-alpine
+    restart: always
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=dify123456
+      - POSTGRES_DB=dify
+    volumes:
+      - ./dify/db:/var/lib/postgresql/data
+    networks:
+      - feishu-network
+
+  dify-redis:
+    image: redis:7-alpine
+    restart: always
+    environment:
+      - REDIS_PASSWORD=dify123456
+    volumes:
+      - ./dify/redis:/data
+    networks:
+      - feishu-network
+
+  # ===========================================
+  # 注意：完整的 Dify 部署请参考官方 docker-compose
+  # 此处仅为最小可用配置
+  # 官方部署：https://github.com/langgenius/dify/tree/main/docker
+  # ===========================================
+
+networks:
+  feishu-network:
+    driver: bridge
